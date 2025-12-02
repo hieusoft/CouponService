@@ -17,7 +17,7 @@ class CouponService {
             .input('min_price', sql.Decimal(10, 2), couponData.minPrice)
             .query(`
                 INSERT INTO Coupons (code, discount_type, discount_value, max_uses, expiry_date, occasion, min_price)
-                VALUES (@code, @discount_type, @discount_value, @max_uses, @expiry_date, @occasion, @min_price);
+                VALUES (@code, @discount_type, @discount_value, @max_uses, @expiry_date, @occasion, @min_price );
                 SELECT SCOPE_IDENTITY() AS id;
             `);
 
@@ -46,6 +46,7 @@ class CouponService {
             .input('expiry_date', sql.DateTime, data.expiryDate)
             .input('occasion', sql.VarChar, data.occasion)
             .input('min_price', sql.Decimal(10, 2), data.minPrice)
+            .input('updated_at', sql.DateTime, new Date())
             .query(`
             UPDATE Coupons 
             SET code = @code,
@@ -54,8 +55,10 @@ class CouponService {
                 max_uses = @max_uses,
                 expiry_date = @expiry_date,
                 occasion = @occasion,
-                min_price = @min_price
-            WHERE coupon_id = @id
+                min_price = @min_price,
+                updated_at = @updated_at
+            WHERE id = @id
+
         `);
 
         return result.rowsAffected[0];
