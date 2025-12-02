@@ -15,7 +15,7 @@ async function sendTestOrder() {
     };
 
     await rabbit.declareExchange('order_events', 'direct');
-    await rabbit.declareQueueAndBind('order.created','order_events', 'order.created');
+    await rabbit.declareQueueAndBind('order.created_q','order_events', 'order.created');
 
     await rabbit.publish('order_events', 'order.created', order);
 

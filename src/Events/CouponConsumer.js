@@ -7,7 +7,7 @@ class CouponConsumer {
     }
 
     async start() {
-        const queueName = 'order.created_q';
+        const queueName = 'order.created_coupon_q';
         const exchangeName = 'order_events';
         const routingKey = 'order.created';
 
@@ -41,18 +41,33 @@ class CouponConsumer {
                     return;
                 }
 
-                const discountAmount = 0;
-                if(validation.discount_type === 'percent'){
+                let discountAmount = 0;
+                if (validation.discount_type === 'percent') {
                     discountAmount = amount * (validation.discount_value / 100);
-                }else if( validation.discount_type === 'amount'){
+                } else if (validation.discount_type === 'amount') {
                     discountAmount = validation.discount_value;
                 }
 
-                await CouponService.applyToOrder(this.dbPool, {
+                const apply = await CouponService.applyToOrder(this.dbPool, {
                     coupon_id: validation.coupon_id,
-                    order_id: order_id,
-                    user_id: user_id
+                    order_id,
+                    user_id
                 });
+
+                if (!apply.success) {
+                    console.log("Failed to apply coupon:", apply.reason);
+
+                    await this.rabbitMQService.publish(
+                        'coupon_events',
+                        'coupon.validated',
+                        {
+                            order_id,
+                            valid: false,
+                            reason: apply.reason
+                        }
+                    );
+                    return;
+                }
 
 
                 await this.rabbitMQService.publish(

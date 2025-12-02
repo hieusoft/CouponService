@@ -15,6 +15,6 @@ CREATE TABLE OrderCoupons (
     order_id INT NOT NULL,
     coupon_id INT NOT NULL,
 	user_id INT NOT NULL,
-    PRIMARY KEY (order_id, coupon_id, user_id),
+    PRIMARY KEY (order_id, coupon_id),
     FOREIGN KEY (coupon_id) REFERENCES Coupons(id)
 );

@@ -95,7 +95,7 @@ class CouponService {
 
         return {
             valid: true,
-            coupon_id: coupon.coupon_id,
+            coupon_id: coupon.id,
             discount_type: coupon.discount_type,
             discount_value: coupon.discount_value,
             occasion: coupon.occasion,
@@ -106,32 +106,49 @@ class CouponService {
 
 
     static async applyToOrder(pool, { coupon_id, order_id, user_id }) {
+        try {
+            const check = await pool.request()
+                .input('coupon_id', sql.Int, coupon_id)
+                .input('user_id', sql.Int, user_id)
+                .query(`
+                SELECT * FROM OrderCoupons 
+                WHERE coupon_id = @coupon_id AND user_id = @user_id
+            `);
 
-        const check = await pool.request()
-            .input('coupon_id', sql.Int, coupon_id)
-            .input('user_id', sql.Int, user_id)
-            .query('SELECT * FROM OrderCoupons WHERE coupon_id = @coupon_id AND user_id = @user_id');
+            if (check.recordset.length > 0) {
+                return { success: false, reason: "User has already used this coupon" };
+            }
+            const update = await pool.request()
+                .input('coupon_id', sql.Int, coupon_id)
+                .query(`
+                    UPDATE Coupons 
+                    SET max_uses = max_uses - 1 
+                    WHERE id = @coupon_id 
+                    AND max_uses > 0
 
-        if (check.recordset.length > 0) {
-            return { success: false, reason: "User has already used this coupon" };
+                    `);
+
+            if (update.rowsAffected[0] === 0) {
+                return { success: false, reason: "Coupon cannot be applied. It may have expired or reached its usage limit." };
+            }
+
+            const rs = await pool.request()
+                .input('coupon_id', sql.Int, coupon_id)
+                .input('order_id', sql.Int, order_id)
+                .input('user_id', sql.Int, user_id)
+                .query(`
+                INSERT INTO OrderCoupons (order_id, coupon_id, user_id)
+                VALUES (@order_id, @coupon_id, @user_id)
+            `);
+
+            return { success: true };
+        } catch (err) {
+            console.log("❌ SQL ERROR in applyToOrder:");
+            console.log(err.originalError?.info?.message || err);
+            throw err;
         }
-        
-        const update = await pool.request()
-            .input('coupon_id', sql.Int, coupon_id)
-            .query('UPDATE Coupons SET max_uses = max_uses - 1 WHERE id = @coupon_id AND max_uses > 0');
-
-        if (update.rowsAffected[0] === 0) {
-            return { success: false, reason: "Coupon cannot be applied. It may have expired or reached its usage limit." };
-        }
-
-        await pool.request()
-            .input('coupon_id', sql.Int, coupon_id)
-            .input('order_id', sql.Int, order_id)
-            .input('user_id', sql.Int, user_id)
-            .query('INSERT INTO OrderCoupons (order_id, coupon_id, user_id) VALUES (@order_id, @coupon_id, @user_id)');
-
-        return { success: true };
     }
+
 }
 
 module.exports = CouponService;
